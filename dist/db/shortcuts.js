@@ -78,16 +78,19 @@ exports.doNothing = [];
  */
 const upsert = function (table, values, conflictTarget, options) {
     var _a, _b, _c;
-    if (Array.isArray(values) && values.length === 0)
+    if (Array.isArray(values) && values.length === 0) {
         return (0, exports.insert)(table, values); // punt a no-op to plain insert
+    }
     if (typeof conflictTarget === "string")
         conflictTarget = [conflictTarget]; // now either Column[] or Constraint
     let noNullUpdateColumns = (_a = options === null || options === void 0 ? void 0 : options.noNullUpdateColumns) !== null && _a !== void 0 ? _a : [];
-    if (!Array.isArray(noNullUpdateColumns))
+    if (!Array.isArray(noNullUpdateColumns)) {
         noNullUpdateColumns = [noNullUpdateColumns];
+    }
     let specifiedUpdateColumns = options === null || options === void 0 ? void 0 : options.updateColumns;
-    if (specifiedUpdateColumns && !Array.isArray(specifiedUpdateColumns))
+    if (specifiedUpdateColumns && !Array.isArray(specifiedUpdateColumns)) {
         specifiedUpdateColumns = [specifiedUpdateColumns];
+    }
     const completedValues = Array.isArray(values)
         ? (0, utils_1.completeKeysWithDefaultValue)(values, core_1.Default)
         : [values], firstRow = completedValues[0], insertColsSQL = (0, core_1.cols)(firstRow), insertValuesSQL = (0, utils_1.mapWithSeparator)(completedValues, (0, core_1.sql) `, `, (v) => (0, core_1.sql) `(${(0, core_1.vals)(v)})`), colNames = Object.keys(firstRow), updateValues = (_b = options === null || options === void 0 ? void 0 : options.updateValues) !== null && _b !== void 0 ? _b : {}, updateColumns = [
@@ -162,8 +165,9 @@ var SelectResultMode;
 class NotExactlyOneError extends Error {
     constructor(query, ...params) {
         super(...params);
-        if (Error.captureStackTrace)
+        if (Error.captureStackTrace) {
             Error.captureStackTrace(this, NotExactlyOneError); // V8 only
+        }
         this.name = "NotExactlyOneError";
         this.query = query; // custom property
     }
@@ -221,10 +225,12 @@ const select = function (table, where = core_1.all, options = {}, mode = SelectR
         ? []
         : (0, core_1.sql) ` ORDER BY ${(0, utils_1.mapWithSeparator)(order, (0, core_1.sql) `, `, (o) => {
             // `as` clause is required when TS not strict
-            if (!["ASC", "DESC"].includes(o.direction))
+            if (!["ASC", "DESC"].includes(o.direction)) {
                 throw new Error(`Direction must be ASC/DESC, not '${o.direction}'`);
-            if (o.nulls && !["FIRST", "LAST"].includes(o.nulls))
+            }
+            if (o.nulls && !["FIRST", "LAST"].includes(o.nulls)) {
                 throw new Error(`Nulls must be FIRST/LAST/undefined, not '${o.nulls}'`);
+            }
             return (0, core_1.sql) `${o.by} ${(0, core_1.raw)(o.direction)}${o.nulls ? (0, core_1.sql) ` NULLS ${(0, core_1.raw)(o.nulls)}` : []}`;
         })}`, limitSQL = allOptions.limit === undefined
         ? []
@@ -273,8 +279,9 @@ const select = function (table, where = core_1.all, options = {}, mode = SelectR
                 ? (qr) => {
                     var _a;
                     const result = (_a = qr.rows[0]) === null || _a === void 0 ? void 0 : _a.result;
-                    if (result === undefined)
+                    if (result === undefined) {
                         throw new NotExactlyOneError(query, "One result expected but none returned (hint: check `.query.compile()` on this Error)");
+                    }
                     return result;
                 }
                 : // SelectResultMode.One or SelectResultMode.Many

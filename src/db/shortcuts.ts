@@ -298,17 +298,20 @@ export const upsert: UpsertSignatures = function (
     UpsertReportAction
   >
 ): SQLFragment<any> {
-  if (Array.isArray(values) && values.length === 0)
+  if (Array.isArray(values) && values.length === 0) {
     return insert(table, values); // punt a no-op to plain insert
+  }
   if (typeof conflictTarget === "string") conflictTarget = [conflictTarget]; // now either Column[] or Constraint
 
   let noNullUpdateColumns = options?.noNullUpdateColumns ?? [];
-  if (!Array.isArray(noNullUpdateColumns))
+  if (!Array.isArray(noNullUpdateColumns)) {
     noNullUpdateColumns = [noNullUpdateColumns];
+  }
 
   let specifiedUpdateColumns = options?.updateColumns;
-  if (specifiedUpdateColumns && !Array.isArray(specifiedUpdateColumns))
+  if (specifiedUpdateColumns && !Array.isArray(specifiedUpdateColumns)) {
     specifiedUpdateColumns = [specifiedUpdateColumns];
+  }
 
   const completedValues = Array.isArray(values)
       ? completeKeysWithDefaultValue(values, Default)
@@ -574,8 +577,9 @@ export class NotExactlyOneError extends Error {
   query: SQLFragment;
   constructor(query: SQLFragment, ...params: any[]) {
     super(...params);
-    if (Error.captureStackTrace)
+    if (Error.captureStackTrace) {
       Error.captureStackTrace(this, NotExactlyOneError); // V8 only
+    }
     this.name = "NotExactlyOneError";
     this.query = query; // custom property
   }
@@ -678,14 +682,16 @@ export const select: SelectSignatures = function (
             sql`, `,
             (o) => {
               // `as` clause is required when TS not strict
-              if (!["ASC", "DESC"].includes(o.direction))
+              if (!["ASC", "DESC"].includes(o.direction)) {
                 throw new Error(
                   `Direction must be ASC/DESC, not '${o.direction}'`
                 );
-              if (o.nulls && !["FIRST", "LAST"].includes(o.nulls))
+              }
+              if (o.nulls && !["FIRST", "LAST"].includes(o.nulls)) {
                 throw new Error(
                   `Nulls must be FIRST/LAST/undefined, not '${o.nulls}'`
                 );
+              }
               return sql`${o.by} ${raw(o.direction)}${
                 o.nulls ? sql` NULLS ${raw(o.nulls)}` : []
               }`;
@@ -765,11 +771,12 @@ export const select: SelectSignatures = function (
       : mode === SelectResultMode.ExactlyOne
       ? (qr) => {
           const result = qr.rows[0]?.result;
-          if (result === undefined)
+          if (result === undefined) {
             throw new NotExactlyOneError(
               query,
               "One result expected but none returned (hint: check `.query.compile()` on this Error)"
             );
+          }
           return result;
         }
       : // SelectResultMode.One or SelectResultMode.Many

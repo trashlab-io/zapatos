@@ -369,8 +369,9 @@ export class SQLFragment<
   ) => {
     if (this.parentTable) parentTable = this.parentTable;
 
-    if (this.noop)
+    if (this.noop) {
       result.text += "/* marked no-op: won't hit DB unless forced -> */ ";
+    }
     result.text += this.literals[0];
     for (let i = 1, len = this.literals.length; i < len; i++) {
       this.compileExpression(
@@ -409,13 +410,14 @@ export class SQLFragment<
       result.text += expression.value;
     } else if (Array.isArray(expression)) {
       // an array's elements are compiled one by one -- note that an empty array can be used as a non-value
-      for (let i = 0, len = expression.length; i < len; i++)
+      for (let i = 0, len = expression.length; i < len; i++) {
         this.compileExpression(
           expression[i],
           result,
           parentTable,
           currentColumn
         );
+      }
     } else if (expression instanceof Parameter) {
       // parameters become placeholders, and a corresponding entry in the values array
       const placeholder = "$" + String(result.values.length + 1), // 1-based indexing
@@ -443,13 +445,15 @@ export class SQLFragment<
       result.text += "DEFAULT";
     } else if (expression === self) {
       // alias to the latest column, if applicable
-      if (!currentColumn)
+      if (!currentColumn) {
         throw new Error(`The 'self' column alias has no meaning here`);
+      }
       this.compileExpression(currentColumn, result);
     } else if (expression instanceof ParentColumn) {
       // alias to the parent table (plus optional supplied column name) of a nested query, if applicable
-      if (!parentTable)
+      if (!parentTable) {
         throw new Error(`The 'parent' table alias has no meaning here`);
+      }
       this.compileExpression(parentTable, result);
       result.text += ".";
       this.compileExpression(expression.value ?? currentColumn!, result);
@@ -473,10 +477,11 @@ export class SQLFragment<
         for (let i = 0, len = values.length; i < len; i++) {
           const value = values[i];
           if (i > 0) result.text += ", ";
-          if (value instanceof SQLFragment)
+          if (value instanceof SQLFragment) {
             this.compileExpression(value, result, parentTable);
-          else
+          } else {
             this.compileExpression(new Parameter(value), result, parentTable);
+          }
         }
       } else {
         const columnNames = <Column[]>Object.keys(expression.value).sort(),
@@ -490,27 +495,29 @@ export class SQLFragment<
             columnValue instanceof SQLFragment ||
             columnValue instanceof Parameter ||
             columnValue === Default
-          )
+          ) {
             this.compileExpression(
               columnValue,
               result,
               parentTable,
               columnName
             );
-          else
+          } else {
             this.compileExpression(
               new Parameter(columnValue),
               result,
               parentTable,
               columnName
             );
+          }
         }
       }
     } else if (typeof expression === "object") {
-      if (expression === globalThis)
+      if (expression === globalThis) {
         throw new Error(
           "Did you use `self` (the global object) where you meant `db.self` (the Zapatos value)? The global object cannot be embedded in a query."
         );
+      }
 
       // must be a Whereable object, so put together a WHERE clause
       const columnNames = <Column[]>Object.keys(expression).sort();
