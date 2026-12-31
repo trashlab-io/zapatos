@@ -38,12 +38,7 @@ export type AllType = typeof all;
  * JSON types
  */
 export type JSONValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JSONObject
-  | JSONArray;
+  null | boolean | number | string | JSONObject | JSONArray;
 export type JSONObject = { [k: string]: JSONValue };
 export type JSONArray = JSONValue[];
 
@@ -57,8 +52,7 @@ export type NumericString = `${number}`;
  * Generic range value represented as a string
  */
 export type RangeString<Bound extends string | number> = `${
-  | "["
-  | "("}${Bound},${Bound}${"]" | ")"}`;
+  "[" | "("}${Bound},${Bound}${"]" | ")"}`;
 
 /**
  * `tsrange`, `tstzrange` or `daterange` value represented as a string. The
@@ -100,9 +94,9 @@ export type ByteArrayString = `\\x${string}`;
  * @param fn The single-argument transformation function to be made strict.
  */
 export function strict<FnIn, FnOut>(
-  fn: (x: FnIn) => FnOut
+  fn: (x: FnIn) => FnOut,
 ): <T extends FnIn | null>(
-  d: T
+  d: T,
 ) => T extends FnIn ? Exclude<T, FnIn> | FnOut : T {
   return function <T extends FnIn | null>(d: T) {
     return (d === null ? null : fn(d as FnIn)) as any;
@@ -117,7 +111,7 @@ export function strict<FnIn, FnOut>(
  * @param ba The `ByteArrayString` hex representation (or `null`)
  */
 export const toBuffer = strict((ba: ByteArrayString) =>
-  Buffer.from(ba.slice(2), "hex")
+  Buffer.from(ba.slice(2), "hex"),
 );
 
 /**
@@ -133,7 +127,10 @@ export const toBuffer = strict((ba: ByteArrayString) =>
  * parameters `castArrayParamsToJson` and `castObjectParamsToJson`).
  */
 export class Parameter<T = any> {
-  constructor(public value: T, public cast?: boolean | string) {}
+  constructor(
+    public value: T,
+    public cast?: boolean | string,
+  ) {}
 }
 
 /**
@@ -223,7 +220,7 @@ export class ParentColumn<T extends Column | undefined = Column | undefined> {
  * that column name of the table of the parent query.
  */
 export function parent<T extends Column | undefined = Column | undefined>(
-  x?: T
+  x?: T,
 ) {
   return new ParentColumn<T>(x);
 }
@@ -257,11 +254,11 @@ export type Queryable = pg.ClientBase | pg.Pool;
 export function sql<
   Interpolations = SQL,
   RunResult = pg.QueryResult["rows"],
-  Constraint = never
+  Constraint = never,
 >(literals: TemplateStringsArray, ...expressions: NoInfer<Interpolations>[]) {
   return new SQLFragment<RunResult, Constraint>(
     Array.prototype.slice.apply(literals),
-    expressions as SQL[]
+    expressions as SQL[],
   );
 }
 
@@ -269,7 +266,7 @@ let preparedNameSeq = 0;
 
 export class SQLFragment<
   RunResult = pg.QueryResult["rows"],
-  Constraint = never
+  Constraint = never,
 > {
   protected constraint?: Constraint;
 
@@ -287,7 +284,10 @@ export class SQLFragment<
   noop = false; // if true, bypass actually running the query unless forced to e.g. for empty INSERTs
   noopResult: any; // if noop is true and DB is bypassed, what should be returned?
 
-  constructor(protected literals: string[], protected expressions: SQL[]) {}
+  constructor(
+    protected literals: string[],
+    protected expressions: SQL[],
+  ) {}
 
   /**
    * Performs a shallow copy of this SQLFragment, optionally overriding some of its properties.
@@ -315,7 +315,7 @@ export class SQLFragment<
         noop: this.noop,
         noopResult: this.noopResult,
       },
-      overrideRest
+      overrideRest,
     );
   }
 
@@ -365,19 +365,20 @@ export class SQLFragment<
   compile = (
     result: SQLQuery = { text: "", values: [] },
     parentTable?: string,
-    currentColumn?: Column
+    currentColumn?: Column,
   ) => {
     if (this.parentTable) parentTable = this.parentTable;
 
-    if (this.noop)
+    if (this.noop) {
       result.text += "/* marked no-op: won't hit DB unless forced -> */ ";
+    }
     result.text += this.literals[0];
     for (let i = 1, len = this.literals.length; i < len; i++) {
       this.compileExpression(
         this.expressions[i - 1],
         result,
         parentTable,
-        currentColumn
+        currentColumn,
       );
       result.text += this.literals[i];
     }
@@ -391,7 +392,7 @@ export class SQLFragment<
     expression: SQL,
     result: SQLQuery = { text: "", values: [] },
     parentTable?: string,
-    currentColumn?: Column
+    currentColumn?: Column,
   ) => {
     if (this.parentTable) parentTable = this.parentTable;
 
@@ -409,13 +410,14 @@ export class SQLFragment<
       result.text += expression.value;
     } else if (Array.isArray(expression)) {
       // an array's elements are compiled one by one -- note that an empty array can be used as a non-value
-      for (let i = 0, len = expression.length; i < len; i++)
+      for (let i = 0, len = expression.length; i < len; i++) {
         this.compileExpression(
           expression[i],
           result,
           parentTable,
-          currentColumn
+          currentColumn,
         );
+      }
     } else if (expression instanceof Parameter) {
       // parameters become placeholders, and a corresponding entry in the values array
       const placeholder = "$" + String(result.values.length + 1), // 1-based indexing
@@ -443,13 +445,15 @@ export class SQLFragment<
       result.text += "DEFAULT";
     } else if (expression === self) {
       // alias to the latest column, if applicable
-      if (!currentColumn)
+      if (!currentColumn) {
         throw new Error(`The 'self' column alias has no meaning here`);
+      }
       this.compileExpression(currentColumn, result);
     } else if (expression instanceof ParentColumn) {
       // alias to the parent table (plus optional supplied column name) of a nested query, if applicable
-      if (!parentTable)
+      if (!parentTable) {
         throw new Error(`The 'parent' table alias has no meaning here`);
+      }
       this.compileExpression(parentTable, result);
       result.text += ".";
       this.compileExpression(expression.value ?? currentColumn!, result);
@@ -473,10 +477,11 @@ export class SQLFragment<
         for (let i = 0, len = values.length; i < len; i++) {
           const value = values[i];
           if (i > 0) result.text += ", ";
-          if (value instanceof SQLFragment)
+          if (value instanceof SQLFragment) {
             this.compileExpression(value, result, parentTable);
-          else
+          } else {
             this.compileExpression(new Parameter(value), result, parentTable);
+          }
         }
       } else {
         const columnNames = <Column[]>Object.keys(expression.value).sort(),
@@ -490,27 +495,29 @@ export class SQLFragment<
             columnValue instanceof SQLFragment ||
             columnValue instanceof Parameter ||
             columnValue === Default
-          )
+          ) {
             this.compileExpression(
               columnValue,
               result,
               parentTable,
-              columnName
+              columnName,
             );
-          else
+          } else {
             this.compileExpression(
               new Parameter(columnValue),
               result,
               parentTable,
-              columnName
+              columnName,
             );
+          }
         }
       }
     } else if (typeof expression === "object") {
-      if (expression === globalThis)
+      if (expression === globalThis) {
         throw new Error(
-          "Did you use `self` (the global object) where you meant `db.self` (the Zapatos value)? The global object cannot be embedded in a query."
+          "Did you use `self` (the global object) where you meant `db.self` (the Zapatos value)? The global object cannot be embedded in a query.",
         );
+      }
 
       // must be a Whereable object, so put together a WHERE clause
       const columnNames = <Column[]>Object.keys(expression).sort();
@@ -528,7 +535,7 @@ export class SQLFragment<
               columnValue,
               result,
               parentTable,
-              columnName
+              columnName,
             );
             result.text += ")";
           } else {
@@ -540,7 +547,7 @@ export class SQLFragment<
                 : new Parameter(columnValue),
               result,
               parentTable,
-              columnName
+              columnName,
             );
           }
         }
