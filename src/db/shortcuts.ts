@@ -40,8 +40,7 @@ import {
 
 export type JSONOnlyColsForTable<
   T extends Table,
-  C extends
-    any[] /* `ColumnForTable<T>[]` gives errors here for reasons I haven't got to the bottom of */,
+  C extends any[] /* `ColumnForTable<T>[]` gives errors here for reasons I haven't got to the bottom of */
 > = Pick<JSONSelectableForTable<T>, C[number]>;
 
 export interface SQLFragmentMap {
@@ -62,13 +61,13 @@ export type LateralResult<L extends SQLFragmentMap> = {
 };
 export type ExtrasResult<
   T extends Table,
-  E extends SQLFragmentOrColumnMap<T>,
+  E extends SQLFragmentOrColumnMap<T>
 > = {
   [K in keyof E]: E[K] extends SQLFragment<any>
     ? RunResultForSQLFragment<E[K]>
     : E[K] extends keyof JSONSelectableForTable<T>
-      ? JSONSelectableForTable<T>[E[K]]
-      : never;
+    ? JSONSelectableForTable<T>[E[K]]
+    : never;
 };
 
 type ExtrasOption<T extends Table> = SQLFragmentOrColumnMap<T> | undefined;
@@ -78,7 +77,7 @@ type LimitedLateralOption = SQLFragmentMap | undefined;
 type FullLateralOption = LimitedLateralOption | SQLFragment<any>;
 type LateralOption<
   C extends ColumnsOption<Table>,
-  E extends ExtrasOption<Table>,
+  E extends ExtrasOption<Table>
 > = undefined extends C
   ? undefined extends E
     ? FullLateralOption
@@ -88,7 +87,7 @@ type LateralOption<
 export interface ReturningOptionsForTable<
   T extends Table,
   C extends ColumnsOption<T>,
-  E extends ExtrasOption<T>,
+  E extends ExtrasOption<T>
 > {
   returning?: C;
   extras?: E;
@@ -97,28 +96,28 @@ export interface ReturningOptionsForTable<
 type ReturningTypeForTable<
   T extends Table,
   C extends ColumnsOption<T>,
-  E extends ExtrasOption<T>,
+  E extends ExtrasOption<T>
 > = (undefined extends C
   ? JSONSelectableForTable<T>
   : C extends ColumnForTable<T>[]
-    ? JSONOnlyColsForTable<T, C>
-    : never) &
+  ? JSONOnlyColsForTable<T, C>
+  : never) &
   (undefined extends E
     ? {}
     : E extends SQLFragmentOrColumnMap<T>
-      ? ExtrasResult<T, E>
-      : never);
+    ? ExtrasResult<T, E>
+    : never);
 
 function SQLForColumnsOfTable(
   columns: readonly Column[] | undefined,
-  table: Table,
+  table: Table
 ) {
   return columns === undefined
     ? sql`to_jsonb(${table}.*)`
     : sql`jsonb_build_object(${mapWithSeparator(
         columns,
         sql`, `,
-        (c) => sql`${param(c)}::text, ${c}`,
+        (c) => sql`${param(c)}::text, ${c}`
       )})`;
 }
 
@@ -128,7 +127,7 @@ function SQLForExtras<T extends Table>(extras: ExtrasOption<T>) {
     : sql` || jsonb_build_object(${mapWithSeparator(
         Object.keys(extras),
         sql`, `,
-        (k) => sql`${param(k)}::text, ${extras[k]}`,
+        (k) => sql`${param(k)}::text, ${extras[k]}`
       )})`;
 }
 
@@ -138,13 +137,13 @@ interface InsertSignatures {
   <T extends Table, C extends ColumnsOption<T>, E extends ExtrasOption<T>>(
     table: T,
     values: InsertableForTable<T>,
-    options?: ReturningOptionsForTable<T, C, E>,
+    options?: ReturningOptionsForTable<T, C, E>
   ): SQLFragment<ReturningTypeForTable<T, C, E>>;
 
   <T extends Table, C extends ColumnsOption<T>, E extends ExtrasOption<T>>(
     table: T,
     values: InsertableForTable<T>[],
-    options?: ReturningOptionsForTable<T, C, E>,
+    options?: ReturningOptionsForTable<T, C, E>
   ): SQLFragment<ReturningTypeForTable<T, C, E>[]>;
 }
 
@@ -160,7 +159,7 @@ export const insert: InsertSignatures = function (
     Table,
     ColumnsOption<Table>,
     ExtrasOption<Table>
-  >,
+  >
 ): SQLFragment<any> {
   let query;
   if (Array.isArray(values) && values.length === 0) {
@@ -172,13 +171,13 @@ export const insert: InsertSignatures = function (
         ? completeKeysWithDefaultValue(values, Default)
         : values,
       colsSQL = cols(
-        Array.isArray(completedValues) ? completedValues[0] : completedValues,
+        Array.isArray(completedValues) ? completedValues[0] : completedValues
       ),
       valuesSQL = Array.isArray(completedValues)
         ? mapWithSeparator(
             completedValues as Insertable[],
             sql`, `,
-            (v) => sql`(${vals(v)})`,
+            (v) => sql`(${vals(v)})`
           )
         : sql`(${vals(completedValues)})`,
       returningSQL = SQLForColumnsOfTable(options?.returning, table),
@@ -220,11 +219,13 @@ type UpsertReturnableForTable<
   T extends Table,
   C extends ColumnsOption<T>,
   E extends ExtrasOption<T>,
-  RA extends UpsertReportAction | undefined,
+  RA extends UpsertReportAction | undefined
 > = ReturningTypeForTable<T, C, E> & (undefined extends RA ? UpsertAction : {});
 
 type UpsertConflictTargetForTable<T extends Table> =
-  Constraint<T> | ColumnForTable<T> | ColumnForTable<T>[];
+  | Constraint<T>
+  | ColumnForTable<T>
+  | ColumnForTable<T>[];
 type UpdateColumns<T extends Table> = ColumnForTable<T> | ColumnForTable<T>[];
 
 interface UpsertOptions<
@@ -232,7 +233,7 @@ interface UpsertOptions<
   C extends ColumnsOption<T>,
   E extends ExtrasOption<T>,
   UC extends UpdateColumns<T> | undefined,
-  RA extends UpsertReportAction | undefined,
+  RA extends UpsertReportAction | undefined
 > extends ReturningOptionsForTable<T, C, E> {
   updateValues?: UpdatableForTable<T>;
   updateColumns?: UC;
@@ -246,12 +247,12 @@ interface UpsertSignatures {
     C extends ColumnsOption<T>,
     E extends ExtrasOption<T>,
     UC extends UpdateColumns<T> | undefined,
-    RA extends UpsertReportAction | undefined,
+    RA extends UpsertReportAction | undefined
   >(
     table: T,
     values: InsertableForTable<T>,
     conflictTarget: UpsertConflictTargetForTable<T>,
-    options?: UpsertOptions<T, C, E, UC, RA>,
+    options?: UpsertOptions<T, C, E, UC, RA>
   ): SQLFragment<
     | UpsertReturnableForTable<T, C, E, RA>
     | (UC extends never[] ? undefined : never)
@@ -262,12 +263,12 @@ interface UpsertSignatures {
     C extends ColumnsOption<T>,
     E extends ExtrasOption<T>,
     UC extends UpdateColumns<T> | undefined,
-    RA extends UpsertReportAction | undefined,
+    RA extends UpsertReportAction | undefined
   >(
     table: T,
     values: InsertableForTable<T>[],
     conflictTarget: UpsertConflictTargetForTable<T>,
-    options?: UpsertOptions<T, C, E, UC, RA>,
+    options?: UpsertOptions<T, C, E, UC, RA>
   ): SQLFragment<UpsertReturnableForTable<T, C, E, RA>[]>;
 }
 
@@ -295,11 +296,11 @@ export const upsert: UpsertSignatures = function (
     ExtrasOption<Table>,
     UpdateColumns<Table>,
     UpsertReportAction
-  >,
+  >
 ): SQLFragment<any> {
   if (Array.isArray(values) && values.length === 0) {
-    return insert(table, values);
-  } // punt a no-op to plain insert
+    return insert(table, values); // punt a no-op to plain insert
+  }
   if (typeof conflictTarget === "string") conflictTarget = [conflictTarget]; // now either Column[] or Constraint
 
   let noNullUpdateColumns = options?.noNullUpdateColumns ?? [];
@@ -320,7 +321,7 @@ export const upsert: UpsertSignatures = function (
     insertValuesSQL = mapWithSeparator(
       completedValues,
       sql`, `,
-      (v) => sql`(${vals(v)})`,
+      (v) => sql`(${vals(v)})`
     ),
     colNames = Object.keys(firstRow) as Column[],
     updateValues = options?.updateValues ?? {},
@@ -339,8 +340,8 @@ export const upsert: UpsertSignatures = function (
       updateValues[c] !== undefined
         ? updateValues[c]
         : noNullUpdateColumns.includes(c)
-          ? sql`CASE WHEN EXCLUDED.${c} IS NULL THEN ${table}.${c} ELSE EXCLUDED.${c} END`
-          : sql`EXCLUDED.${c}`,
+        ? sql`CASE WHEN EXCLUDED.${c} IS NULL THEN ${table}.${c} ELSE EXCLUDED.${c} END`
+        : sql`EXCLUDED.${c}`
     ),
     returningSQL = SQLForColumnsOfTable(options?.returning, table),
     extrasSQL = SQLForExtras(options?.extras),
@@ -375,7 +376,7 @@ interface UpdateSignatures {
     table: T,
     values: UpdatableForTable<T>,
     where: WhereableForTable<T> | SQLFragment<any>,
-    options?: ReturningOptionsForTable<T, C, E>,
+    options?: ReturningOptionsForTable<T, C, E>
   ): SQLFragment<ReturningTypeForTable<T, C, E>[]>;
 }
 
@@ -393,7 +394,7 @@ export const update: UpdateSignatures = function (
     Table,
     ColumnsOption<Table>,
     ExtrasOption<Table>
-  >,
+  >
 ): SQLFragment {
   // note: the ROW() constructor below is required in Postgres 10+ if we're updating a single column
   // more info: https://www.postgresql-archive.org/Possible-regression-in-UPDATE-SET-lt-column-list-gt-lt-row-expression-gt-with-just-one-single-column0-td5989074.html
@@ -401,7 +402,7 @@ export const update: UpdateSignatures = function (
   const returningSQL = SQLForColumnsOfTable(options?.returning, table),
     extrasSQL = SQLForExtras(options?.extras),
     query = sql`UPDATE ${table} SET (${cols(values)}) = ROW(${vals(
-      values,
+      values
     )}) WHERE ${where} RETURNING ${returningSQL}${extrasSQL} AS result`;
 
   query.runResultTransform = (qr) => qr.rows.map((r) => r.result);
@@ -414,7 +415,7 @@ export interface DeleteSignatures {
   <T extends Table, C extends ColumnsOption<T>, E extends ExtrasOption<T>>(
     table: T,
     where: WhereableForTable<T> | SQLFragment<any>,
-    options?: ReturningOptionsForTable<T, C, E>,
+    options?: ReturningOptionsForTable<T, C, E>
   ): SQLFragment<ReturningTypeForTable<T, C, E>[]>;
 }
 
@@ -430,7 +431,7 @@ export const deletes: DeleteSignatures = function (
     Table,
     ColumnsOption<Table>,
     ExtrasOption<Table>
-  >,
+  >
 ): SQLFragment {
   const returningSQL = SQLForColumnsOfTable(options?.returning, table),
     extrasSQL = SQLForExtras(options?.extras),
@@ -450,12 +451,12 @@ interface TruncateSignatures {
   (table: Table | Table[], optId: TruncateIdentityOpts): SQLFragment<undefined>;
   (
     table: Table | Table[],
-    optFK: TruncateForeignKeyOpts,
+    optFK: TruncateForeignKeyOpts
   ): SQLFragment<undefined>;
   (
     table: Table | Table[],
     optId: TruncateIdentityOpts,
-    optFK: TruncateForeignKeyOpts,
+    optFK: TruncateForeignKeyOpts
   ): SQLFragment<undefined>;
 }
 
@@ -472,7 +473,7 @@ export const truncate: TruncateSignatures = function (
   if (!Array.isArray(table)) table = [table];
   const tables = mapWithSeparator(table, sql`, `, (t) => t),
     query = sql<SQL, undefined>`TRUNCATE ${tables}${raw(
-      (opts.length ? " " : "") + opts.join(" "),
+      (opts.length ? " " : "") + opts.join(" ")
     )}`;
 
   return query;
@@ -501,10 +502,13 @@ export interface SelectOptionsForTable<
   C extends ColumnsOption<T>,
   L extends LateralOption<C, E>,
   E extends ExtrasOption<T>,
-  A extends string,
+  A extends string
 > {
   distinct?:
-    boolean | ColumnForTable<T> | ColumnForTable<T>[] | SQLFragment<any>;
+    | boolean
+    | ColumnForTable<T>
+    | ColumnForTable<T>[]
+    | SQLFragment<any>;
   order?: OrderSpecForTable<T> | OrderSpecForTable<T>[];
   limit?: number;
   offset?: number;
@@ -522,14 +526,14 @@ type SelectReturnTypeForTable<
   T extends Table,
   C extends ColumnsOption<T>,
   L extends LateralOption<C, E>,
-  E extends ExtrasOption<T>,
+  E extends ExtrasOption<T>
 > = undefined extends L
   ? ReturningTypeForTable<T, C, E>
   : L extends SQLFragmentMap
-    ? ReturningTypeForTable<T, C, E> & LateralResult<L>
-    : L extends SQLFragment<any>
-      ? RunResultForSQLFragment<L>
-      : never;
+  ? ReturningTypeForTable<T, C, E> & LateralResult<L>
+  : L extends SQLFragment<any>
+  ? RunResultForSQLFragment<L>
+  : never;
 
 export enum SelectResultMode {
   Many,
@@ -543,7 +547,7 @@ export type FullSelectReturnTypeForTable<
   C extends ColumnsOption<T>,
   L extends LateralOption<C, E>,
   E extends ExtrasOption<T>,
-  M extends SelectResultMode,
+  M extends SelectResultMode
 > = {
   [SelectResultMode.Many]: SelectReturnTypeForTable<T, C, L, E>[];
   [SelectResultMode.ExactlyOne]: SelectReturnTypeForTable<T, C, L, E>;
@@ -558,13 +562,13 @@ export interface SelectSignatures {
     L extends LateralOption<C, E>,
     E extends ExtrasOption<T>,
     A extends string = never,
-    M extends SelectResultMode = SelectResultMode.Many,
+    M extends SelectResultMode = SelectResultMode.Many
   >(
     table: T,
     where: WhereableForTable<T> | SQLFragment<any> | AllType,
     options?: SelectOptionsForTable<T, C, L, E, A>,
     mode?: M,
-    aggregate?: string,
+    aggregate?: string
   ): SQLFragment<FullSelectReturnTypeForTable<T, C, L, E, M>>;
 }
 
@@ -574,8 +578,8 @@ export class NotExactlyOneError extends Error {
   constructor(query: SQLFragment, ...params: any[]) {
     super(...params);
     if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, NotExactlyOneError);
-    } // V8 only
+      Error.captureStackTrace(this, NotExactlyOneError); // V8 only
+    }
     this.name = "NotExactlyOneError";
     this.query = query; // custom property
   }
@@ -613,7 +617,7 @@ export const select: SelectSignatures = function (
     any
   > = {},
   mode: SelectResultMode = SelectResultMode.Many,
-  aggregate: string = "count",
+  aggregate: string = "count"
 ) {
   const limit1 =
       mode === SelectResultMode.One || mode === SelectResultMode.ExactlyOne,
@@ -635,17 +639,17 @@ export const select: SelectSignatures = function (
           distinct instanceof SQLFragment || typeof distinct === "string"
             ? sql` ON (${distinct})`
             : Array.isArray(distinct)
-              ? sql` ON (${cols(distinct)})`
-              : []
+            ? sql` ON (${cols(distinct)})`
+            : []
         }`,
     colsSQL =
       lateral instanceof SQLFragment
         ? []
         : mode === SelectResultMode.Numeric
-          ? columns
-            ? sql`${raw(aggregate)}(${cols(columns)})`
-            : sql`${raw(aggregate)}(${alias}.*)`
-          : SQLForColumnsOfTable(columns, alias as Table),
+        ? columns
+          ? sql`${raw(aggregate)}(${cols(columns)})`
+          : sql`${raw(aggregate)}(${alias}.*)`
+        : SQLForColumnsOfTable(columns, alias as Table),
     colsExtraSQL =
       lateral instanceof SQLFragment || mode === SelectResultMode.Numeric
         ? []
@@ -654,12 +658,12 @@ export const select: SelectSignatures = function (
       lateral === undefined || mode === SelectResultMode.Numeric
         ? []
         : lateral instanceof SQLFragment
-          ? sql`"lateral_passthru".result`
-          : sql` || jsonb_build_object(${mapWithSeparator(
-              Object.keys(lateral).sort(),
-              sql`, `,
-              (k) => sql`${param(k)}::text, "lateral_${raw(k)}".result`,
-            )})`,
+        ? sql`"lateral_passthru".result`
+        : sql` || jsonb_build_object(${mapWithSeparator(
+            Object.keys(lateral).sort(),
+            sql`, `,
+            (k) => sql`${param(k)}::text, "lateral_${raw(k)}".result`
+          )})`,
     allColsSQL = sql`${colsSQL}${colsExtraSQL}${colsLateralSQL}`,
     whereSQL = where === all ? [] : sql` WHERE ${where}`,
     groupBySQL = !groupBy
@@ -680,25 +684,25 @@ export const select: SelectSignatures = function (
               // `as` clause is required when TS not strict
               if (!["ASC", "DESC"].includes(o.direction)) {
                 throw new Error(
-                  `Direction must be ASC/DESC, not '${o.direction}'`,
+                  `Direction must be ASC/DESC, not '${o.direction}'`
                 );
               }
               if (o.nulls && !["FIRST", "LAST"].includes(o.nulls)) {
                 throw new Error(
-                  `Nulls must be FIRST/LAST/undefined, not '${o.nulls}'`,
+                  `Nulls must be FIRST/LAST/undefined, not '${o.nulls}'`
                 );
               }
               return sql`${o.by} ${raw(o.direction)}${
                 o.nulls ? sql` NULLS ${raw(o.nulls)}` : []
               }`;
-            },
+            }
           )}`,
     limitSQL =
       allOptions.limit === undefined
         ? []
         : allOptions.withTies
-          ? sql` FETCH FIRST ${param(allOptions.limit)} ROWS WITH TIES`
-          : sql` LIMIT ${param(allOptions.limit)}`, // compatibility with pg pre-10.5; and fewer bytes!
+        ? sql` FETCH FIRST ${param(allOptions.limit)} ROWS WITH TIES`
+        : sql` LIMIT ${param(allOptions.limit)}`, // compatibility with pg pre-10.5; and fewer bytes!
     offsetSQL =
       allOptions.offset === undefined
         ? []
@@ -718,7 +722,7 @@ export const select: SelectSignatures = function (
                   : sql` OF ${mapWithSeparator(
                       ofTables as Table[],
                       sql`, `,
-                      (t) => t,
+                      (t) => t
                     )}`; // `as` clause is required when TS not strict
             return sql` FOR ${raw(lock.for)}${ofClause}${
               lock.wait ? sql` ${raw(lock.wait)}` : []
@@ -728,21 +732,21 @@ export const select: SelectSignatures = function (
       lateral === undefined
         ? []
         : lateral instanceof SQLFragment
-          ? (() => {
-              return sql` LEFT JOIN LATERAL (${lateral.copy({
-                parentTable: alias,
-              })}) AS "lateral_passthru" ON true`;
-            })()
-          : Object.keys(lateral)
-              .sort()
-              .map((k) => {
-                /// enables `parent('column')` in subquery's Whereables
-                const subQ = lateral[k].copy({ parentTable: alias });
-                subQ.parentTable = alias; // enables `parent('column')` in subquery's Whereables
-                return sql` LEFT JOIN LATERAL (${subQ}) AS "lateral_${raw(
-                  k,
-                )}" ON true`;
-              });
+        ? (() => {
+            return sql` LEFT JOIN LATERAL (${lateral.copy({
+              parentTable: alias,
+            })}) AS "lateral_passthru" ON true`;
+          })()
+        : Object.keys(lateral)
+            .sort()
+            .map((k) => {
+              /// enables `parent('column')` in subquery's Whereables
+              const subQ = lateral[k].copy({ parentTable: alias });
+              subQ.parentTable = alias; // enables `parent('column')` in subquery's Whereables
+              return sql` LEFT JOIN LATERAL (${subQ}) AS "lateral_${raw(
+                k
+              )}" ON true`;
+            });
 
   const rowsQuery = sql<
       SQL,
@@ -756,7 +760,7 @@ export const select: SelectSignatures = function (
             SQL,
             any
           >`SELECT coalesce(jsonb_agg(result), '[]') AS result FROM (${rowsQuery}) AS ${raw(
-            `"sq_${alias}"`,
+            `"sq_${alias}"`
           )}`;
 
   query.runResultTransform =
@@ -765,18 +769,18 @@ export const select: SelectSignatures = function (
         // (see https://github.com/brianc/node-pg-types#use), but we assume our counts aren't that big
         (qr) => Number(qr.rows[0].result)
       : mode === SelectResultMode.ExactlyOne
-        ? (qr) => {
-            const result = qr.rows[0]?.result;
-            if (result === undefined) {
-              throw new NotExactlyOneError(
-                query,
-                "One result expected but none returned (hint: check `.query.compile()` on this Error)",
-              );
-            }
-            return result;
+      ? (qr) => {
+          const result = qr.rows[0]?.result;
+          if (result === undefined) {
+            throw new NotExactlyOneError(
+              query,
+              "One result expected but none returned (hint: check `.query.compile()` on this Error)"
+            );
           }
-        : // SelectResultMode.One or SelectResultMode.Many
-          (qr) => qr.rows[0]?.result;
+          return result;
+        }
+      : // SelectResultMode.One or SelectResultMode.Many
+        (qr) => qr.rows[0]?.result;
 
   return query;
 };
@@ -789,11 +793,11 @@ export interface SelectOneSignatures {
     C extends ColumnsOption<T>,
     L extends LateralOption<C, E>,
     E extends ExtrasOption<T>,
-    A extends string,
+    A extends string
   >(
     table: T,
     where: WhereableForTable<T> | SQLFragment<any> | AllType,
-    options?: SelectOptionsForTable<T, C, L, E, A>,
+    options?: SelectOptionsForTable<T, C, L, E, A>
   ): SQLFragment<
     FullSelectReturnTypeForTable<T, C, L, E, SelectResultMode.One>
   >;
@@ -811,7 +815,7 @@ export interface SelectOneSignatures {
 export const selectOne: SelectOneSignatures = function (
   table,
   where,
-  options = {},
+  options = {}
 ) {
   // you might argue that 'selectOne' offers little that you can't get with
   // destructuring assignment and plain 'select'
@@ -831,11 +835,11 @@ export interface SelectExactlyOneSignatures {
     C extends ColumnsOption<T>,
     L extends LateralOption<C, E>,
     E extends ExtrasOption<T>,
-    A extends string,
+    A extends string
   >(
     table: T,
     where: WhereableForTable<T> | SQLFragment<any> | AllType,
-    options?: SelectOptionsForTable<T, C, L, E, A>,
+    options?: SelectOptionsForTable<T, C, L, E, A>
   ): SQLFragment<
     FullSelectReturnTypeForTable<T, C, L, E, SelectResultMode.ExactlyOne>
   >;
@@ -855,7 +859,7 @@ export interface SelectExactlyOneSignatures {
 export const selectExactlyOne: SelectExactlyOneSignatures = function (
   table,
   where,
-  options = {},
+  options = {}
 ) {
   return select(table, where, options, SelectResultMode.ExactlyOne);
 };
@@ -868,11 +872,11 @@ export interface NumericAggregateSignatures {
     C extends ColumnsOption<T>,
     L extends LateralOption<C, E>,
     E extends ExtrasOption<T>,
-    A extends string,
+    A extends string
   >(
     table: T,
     where: WhereableForTable<T> | SQLFragment<any> | AllType,
-    options?: SelectOptionsForTable<T, C, L, E, A>,
+    options?: SelectOptionsForTable<T, C, L, E, A>
   ): SQLFragment<number>;
 }
 
@@ -887,7 +891,7 @@ export interface NumericAggregateSignatures {
 export const count: NumericAggregateSignatures = function (
   table,
   where,
-  options?,
+  options?
 ) {
   return select(table, where, options, SelectResultMode.Numeric);
 };
@@ -903,7 +907,7 @@ export const count: NumericAggregateSignatures = function (
 export const sum: NumericAggregateSignatures = function (
   table,
   where,
-  options?,
+  options?
 ) {
   return select(table, where, options, SelectResultMode.Numeric, "sum");
 };
@@ -920,7 +924,7 @@ export const sum: NumericAggregateSignatures = function (
 export const avg: NumericAggregateSignatures = function (
   table,
   where,
-  options?,
+  options?
 ) {
   return select(table, where, options, SelectResultMode.Numeric, "avg");
 };
@@ -937,7 +941,7 @@ export const avg: NumericAggregateSignatures = function (
 export const min: NumericAggregateSignatures = function (
   table,
   where,
-  options?,
+  options?
 ) {
   return select(table, where, options, SelectResultMode.Numeric, "min");
 };
@@ -954,7 +958,7 @@ export const min: NumericAggregateSignatures = function (
 export const max: NumericAggregateSignatures = function (
   table,
   where,
-  options?,
+  options?
 ) {
   return select(table, where, options, SelectResultMode.Numeric, "max");
 };

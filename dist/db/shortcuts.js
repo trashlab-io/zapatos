@@ -79,8 +79,8 @@ exports.doNothing = [];
 const upsert = function (table, values, conflictTarget, options) {
     var _a, _b, _c;
     if (Array.isArray(values) && values.length === 0) {
-        return (0, exports.insert)(table, values);
-    } // punt a no-op to plain insert
+        return (0, exports.insert)(table, values); // punt a no-op to plain insert
+    }
     if (typeof conflictTarget === "string")
         conflictTarget = [conflictTarget]; // now either Column[] or Constraint
     let noNullUpdateColumns = (_a = options === null || options === void 0 ? void 0 : options.noNullUpdateColumns) !== null && _a !== void 0 ? _a : [];
@@ -166,8 +166,8 @@ class NotExactlyOneError extends Error {
     constructor(query, ...params) {
         super(...params);
         if (Error.captureStackTrace) {
-            Error.captureStackTrace(this, NotExactlyOneError);
-        } // V8 only
+            Error.captureStackTrace(this, NotExactlyOneError); // V8 only
+        }
         this.name = "NotExactlyOneError";
         this.query = query; // custom property
     }
